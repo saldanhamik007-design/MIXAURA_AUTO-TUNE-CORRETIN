@@ -79,6 +79,23 @@ jobs:
       - name: Assemble install package
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+
+          function Assert-WindowsX64($path) {
+            $stream = [System.IO.File]::OpenRead($path)
+            try {
+              $reader = [System.IO.BinaryReader]::new($stream)
+              if ($reader.ReadUInt16() -ne 0x5A4D) { throw "Invalid DOS/PE binary: $path" }
+              $stream.Position = 0x3C
+              $peOffset = $reader.ReadInt32()
+              $stream.Position = $peOffset
+              if ($reader.ReadUInt32() -ne 0x00004550) { throw "Invalid PE signature: $path" }
+              if ($reader.ReadUInt16() -ne 0x8664) { throw "Expected Windows x64 binary: $path" }
+            } finally {
+              $stream.Dispose()
+            }
+          }
+
           $pkg = "MIX AURA AUTO TUNE 007"
           New-Item -ItemType Directory -Force "$pkg/VST3", "$pkg/Standalone" | Out-Null
           Copy-Item -Recurse "build/AutoTune007_artefacts/Release/VST3/MIX AURA AUTO TUNE 007.vst3" "$pkg/VST3/"
